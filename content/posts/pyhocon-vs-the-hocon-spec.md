@@ -50,34 +50,31 @@ ConfigTree([('b', '<pyhocon.config_tree.NoneValue object at 0x1046faa90>bar')])
 
 And `a += b`, which the spec defines as appending `b` to the list `a`, gives you the string `" b"`.
 
-You won't write these every day. But they are three of 131 cases where pyhocon disagrees with the spec, and plenty of the others are in substitutions, includes and object merging, which is what you use HOCON for in the first place.
+You won't write these every day. But they are three of 210 cases where pyhocon disagrees with the spec, and plenty of the others are in substitutions, includes and object merging, which is what you use HOCON for in the first place.
 
 ## Where the numbers come from
 
 HOCON has a specification, [HOCON.md](https://github.com/lightbend/config/blob/main/HOCON.md) in the [lightbend/config](https://github.com/lightbend/config) repository. It's careful and readable, but it's prose, and unlike TOML ([toml-test](https://github.com/toml-lang/toml-test)) or YAML ([yaml-test-suite](https://github.com/yaml/yaml-test-suite)) there was never a shared test suite. Every implementation reads the spec its own way.
 
-So I went through the spec sentence by sentence and turned each rule into a small `.conf` file plus the JSON it must produce. There are 445 of them now. Each one says which part of the spec it's based on, so if you think a case is wrong, you can point at the sentence. How I built it and what it found in the Java reference implementation is in the [earlier post](/posts/hocon-conformance-suite/). The one case the spec doesn't answer is waiting on a spec pull request (lightbend/config#887).
+So I went through the spec sentence by sentence and turned each rule into a small `.conf` file plus the JSON it must produce. There are 589 of them now. Each one says which part of the spec it's based on, so if you think a case is wrong, you can point at the sentence. How I built it and what it found in the Java reference implementation is in the [earlier post](/posts/hocon-conformance-suite/). The last open question (`url()` without a scheme) is settled as an error ([lightbend/config#887](https://github.com/lightbend/config/pull/887)).
 
-I ran every HOCON parser I could find for Python against it, with the Java reference and the Rust parsers for comparison:
+I ran every HOCON parser I could find for Python against it, with the Java reference and the Rust parsers for comparison (numbers from the [committed report](https://github.com/lejmr/zig-hocon/tree/main/conformance/reports), suite at 589 cases):
 
 | library | language | spec suite |
 |---|---|---|
-| typesafe/config | Java | 90.1 % |
-| py.hocon | Python | 89.2 % |
-| rs.hocon | Rust | 89.2 % |
-| hocon2 | Python | 86.7 % |
-| hocon-rs | Rust | 84.5 % |
-| hocon 0.9.0 | Rust | 71.7 % |
-| pulse-pyhocon | Python (Rust, falls back to pyhocon) | 71.0 % |
-| pyhocon-fix | Python | 71.0 % |
-| pyhocon | Python | 70.6 % |
-| dd-pyhocon | Python | 70.6 % |
+| typesafe/config 1.4.9 | Java | 84.4 % (497/589) |
+| hocon2 0.6.3 | Python | 80.8 % (476/589) |
+| py.hocon (hocon-parser 1.14.2) | Python | 79.1 % (466/589) |
+| rs.hocon (hocon-parser 1.14.2) | Rust | 78.6 % (463/589) |
+| pulse-pyhocon 0.2.1 | Python (Rust, falls back to pyhocon) | 65.2 % (384/589) |
+| hocon 0.9.0 | Rust | 64.7 % (381/589) |
+| pyhocon 0.3.63 | Python | 64.3 % (379/589) |
 
-pyhocon-fix and dd-pyhocon are forks of pyhocon. Several other packages on PyPI with HOCON in the name wrap pyhocon and have no parser of their own. Even the Java reference doesn't get to 100 %. The full report, with every library and every case, is a single HTML page: [the conformance report](https://htmlpreview.github.io/?https://github.com/lejmr/zig-hocon/blob/main/conformance/report.html).
+Several other packages on PyPI with HOCON in the name wrap pyhocon and have no parser of their own. Even the Java reference doesn't get to 100 %. The full report, with every library and every case, is a single HTML page: [the conformance report](https://htmlpreview.github.io/?https://github.com/lejmr/zig-hocon/blob/main/conformance/report.html).
 
 ## A drop-in replacement
 
-Once I had the suite, I wrote a library against it. zig-hocon passes 444 of the 445 cases; the last one is the open spec question.
+Once I had the suite, I wrote a library against it. zig-hocon passes all 589 cases.
 
 ```sh
 pip install zig-hocon
@@ -95,7 +92,7 @@ The API is pyhocon's, so in most projects switching is that one import. Where zi
 
 ## Why the parser isn't written in Python
 
-The core is written in Zig and compiled into a small C library. The Python package is a thin ctypes layer over it, and every decision about what a config means is made in the core. The same core could sit under Ruby, Go, Node or anything else that can call C, with the same 444 cases passing. Python just happens to be the first language with a binding. (If you're curious about the Zig side, [I wrote that up too](/posts/hocon-tokenizer-and-parser/).)
+The core is written in Zig and compiled into a small C library. The Python package is a thin ctypes layer over it, and every decision about what a config means is made in the core. The same core could sit under Ruby, Go, Node or anything else that can call C, with the same 589 cases passing. Python just happens to be the first language with a binding. (If you're curious about the Zig side, [I wrote that up too](/posts/hocon-tokenizer-and-parser/).)
 
 Full disclosure: most of the code is written with AI and reviewed by me. The [changelog](https://github.com/lejmr/zig-hocon/blob/main/CHANGELOG.md) says how much of each release is written by hand.
 

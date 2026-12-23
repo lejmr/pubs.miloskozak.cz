@@ -134,7 +134,7 @@ He turned the reports into releases within days:
 
 | change | released in |
 | --- | --- |
-| `uv.lock` and the root `pyproject.toml` count only by the member’s own part ([#16563](https://github.com/jdx/mise/pull/16563)) | 2026.12.6 |
+| From `uv.lock` only the member’s own part counts, and a new member in the root `pyproject.toml` does not count for the others ([#16563](https://github.com/jdx/mise/pull/16563)) | 2026.12.6 |
 | a dependent reruns when its dependency changed in an earlier run ([#16562](https://github.com/jdx/mise/pull/16562)) | 2026.12.6 |
 | a dependent is skipped when the dependency’s output is byte-identical ([#16607](https://github.com/jdx/mise/pull/16607)) | 2026.12.6 |
 | `^src/**` in `sources` means “in every project I depend on” ([#16774](https://github.com/jdx/mise/pull/16774)) | 2026.12.8 |
@@ -194,7 +194,7 @@ This brings us back to the rule from the beginning, that work a tool did not hav
 
 Every pytest suite that Bazel started was started by mise and Pants as well, so none of them saved time by skipping something. The difference is in what they ran on top of that. Before the changes mise ran 237 more pytest suites than Bazel, now it is 30, and Pants runs 13 more. In other words, mise used to do more than twice as much Python testing as Bazel, and now it does 17 percent more.
 
-What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 60 percent more. About half of the unnecessary work that is left are three fastapi runs, all of them after a change of shared settings in the root `pyproject.toml`, which mise counts for everybody.
+What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 60 percent more. About half of the unnecessary work that is left are three fastapi runs, all of them after a change of shared settings in the root `pyproject.toml`, which my test tasks still listed in `sources`.
 
 ## So which one is comfortable?
 
@@ -261,4 +261,4 @@ And how do you deal with unnecessary builds in your monorepo? If you know Pants 
 
 I hope you enjoyed reading this, and I hope my next analysis is going to be smoother and faster.
 
-And by the way, if you move the settings of ruff and ty out of the root `pyproject.toml` into `ruff.toml` and `ty.toml`, you will get even closer to Bazel. Some commits change the configuration of these tools too, and as long as it sits in `pyproject.toml`, mise reruns the tests of every Python package because of it. I replayed the 100 commits once more with the settings moved. mise started 190 pytest suites instead of 204, while Bazel needs 174, and fastapi ran its tests 4 times instead of 6. You change these settings once in a blue moon, so it really mattered on two commits only, but one of them went from two minutes to three seconds on a small Linux machine. In total time Bazel is still ahead.
+And by the way, check what your test tasks list in `sources`. Mine listed the root `pyproject.toml`, so a change of the ruff or ty settings reran the tests of every Python package. Only the tasks that run ruff and ty need that file. For the tests, `uv.lock` is enough, unless you configure pytest there too.

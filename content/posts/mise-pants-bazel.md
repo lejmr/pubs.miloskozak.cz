@@ -1,19 +1,19 @@
 ---
 title: "Is mise ready for monorepos? I measured it against Pants and Bazel on the same 100 commits"
 date: 2026-12-22
-description: "mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes half the time."
+description: "mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes less than half the time."
 tags: [mise, bazel, pants, monorepo, uv, benchmark]
 images: [/img/mise-pants-bazel/staircase.png]
 draft: false
 ---
 
-> mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes half the time.
+> mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes less than half the time.
 
 It started with my [zig-hocon](https://github.com/lejmr/zig-hocon) repository, where I keep a conformance suite, a Zig implementation and a Python library for HOCON, which is a configuration format. I had got to the point where I needed to run the implementation and the conformance suite separately. At the same time I did not want to split them into two repos, because that would only add extra complexity to the project.
 
 I searched the internet for the best possible tool, and I kept noticing [mise](https://mise.jdx.dev) in quite a few projects here and there. It installs the tools a project needs and runs its tasks, such as builds and tests. So I started with mise, and then I began to think about what other tools I could choose from. I found Pants and Bazel, each with a serious feature set, so I decided to run some tests and choose pragmatically!
 
-This post is about how I got from there to four changes in mise. I replayed the same 100 commits of a test monorepo through all three tools, and I noticed that mise kept running one test suite for nothing. I reported the problems I found, and Jeff Dickey, the author of mise, fixed them. Where does mise stand now? The 100 commits that took it 36 minutes now take it 18, the same as Pants, while Bazel needs 11. Over those commits mise used to start a pytest suite 411 times. Now it is 204 times, against 187 in Pants and 174 in Bazel. If you use mise in a monorepo, you can have this too. You need version 2026.12.8 or newer, and also a simpler configuration that makes use of the changes, because the update alone helped only a little on my repository.
+This post is about how I got from there to four changes in mise. I replayed the same 100 commits of a test monorepo through all three tools, and I noticed that mise kept running one test suite for nothing. I reported the problems I found, and Jeff Dickey, the author of mise, fixed them. Where does mise stand now? The 100 commits that took it 36 minutes now take it 16, while Pants needs 18 and Bazel 11. Over those commits mise used to start a pytest suite 411 times. Now it is 190 times, against 187 in Pants and 174 in Bazel. If you use mise in a monorepo, you can have this too. You need version 2026.12.8 or newer, and also a simpler configuration that makes use of the changes, because the update alone helped only a little on my repository.
 
 This post is not marketing, it is a story about thinking and craft. AI wrote the whole test setup and a prototype of the fix, and it was great at every single step. But noticing that something did not add up, and asking why, was still up to me. People rarely write this part down, so here it is, my dear AI!
 
@@ -173,28 +173,30 @@ There is one thing we have to be fair about. I spent three weeks inside mise, wh
 
 **Bazel** has no “affected” command, so its conversion came with a 65-line script that asks `bazel query` what the change reaches and then tests only that. Bazel does not need this, though, because `bazel test //...` checks its cache and runs only what is left. I replayed all 100 commits both ways and exactly the same checks ran, so the script only cost time.
 
+**mise** needed one more correction as well, and this one was my mistake. My test tasks still listed the root `pyproject.toml` in `sources`, so a change of the ruff or ty settings reran the tests of every Python package. Only the tasks that run ruff and ty need that file. For the tests, `uv.lock` is enough, unless you configure pytest there too. Pants and Bazel had this right from the start. It is also the honest answer to the `[tool.ruff]` idea from step 4: mise does not have to guess anything, I only had to give it the right list.
+
 Then I measured all of them again on one Mac, each twice and always from empty directories. From time to time a single step got stuck for a minute or more while doing the same work, so for every step I count the faster of the two runs:
 
 | 100 commits, M4 Pro | before | after |
 | --- | --: | --: |
-| mise 2026.12.2 → 2026.12.15 | 2132 s | 1078 s |
+| mise 2026.12.2 → 2026.12.15 | 2132 s | 977 s |
 | Pants 2.33.2 | 1098 s | 1104 s |
 | Bazel 9.3.3 | 734 s | 672 s |
 
-Please read the numbers as rough ones, because two runs of the same thing can differ by several percent. That is also why they are not exactly the same as in the chart above, which comes from the investigation itself. The list of tasks that ran is more reliable. mise started with 2599 tasks and now runs 1171, and these are the same 1171 tasks, commit by commit, on this Mac and on a small Linux machine where I repeated the test.
+Please read the numbers as rough ones, because two runs of the same thing can differ by several percent. That is also why they are not exactly the same as in the chart above, which comes from the investigation itself. The list of tasks that ran is more reliable. mise started with 2599 tasks and now runs 1143, and these are the same 1143 tasks, commit by commit, in both rounds.
 
 This brings us back to the rule from the beginning, that work a tool did not have to do is a bug. Instead of seconds we can count how many times each tool started a test suite over the 100 commits:
 
 | test suites started | mise before | mise now | Pants | Bazel |
 | --- | --: | --: | --: | --: |
-| pytest | 411 | 204 | 187 | 174 |
-| of which fastapi | 31 | 6 | 4 | 2 |
+| pytest | 411 | 190 | 187 | 174 |
+| of which fastapi | 31 | 4 | 4 | 2 |
 | Zig and TypeScript | 232 | 98 | 90 | 89 |
-| **all together** | **643** | **302** | **277** | **263** |
+| **all together** | **643** | **288** | **277** | **263** |
 
-Every pytest suite that Bazel started was started by mise and Pants as well, so none of them saved time by skipping something. The difference is in what they ran on top of that. Before the changes mise ran 237 more pytest suites than Bazel, now it is 30, and Pants runs 13 more. In other words, mise used to do more than twice as much Python testing as Bazel, and now it does 17 percent more.
+Every pytest suite that Bazel started was started by mise and Pants as well, so none of them saved time by skipping something. The difference is in what they ran on top of that. Before the changes mise ran 237 more pytest suites than Bazel, now it is 16, and Pants runs 13 more. In other words, mise used to do more than twice as much Python testing as Bazel, and now it does 9 percent more.
 
-What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 60 percent more. About half of the unnecessary work that is left are three fastapi runs, all of them after a change of shared settings in the root `pyproject.toml`, which my test tasks still listed in `sources`.
+What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 45 percent more. The roughly ten percent between mise and Pants is not something I would choose a tool by. The 16 extra suites come from three commits: one changed the definition of the test task itself, one added a package to the shared development dependencies, and one upgraded the HOCON library, where Pants reran the same tests.
 
 ## So which one is comfortable?
 
@@ -221,7 +223,7 @@ So is mise ready for monorepos? For one of my size it is, from version 2026.12.8
 
 The cause of those 28 runs was simple in the end. mise compared a few shared files as a whole, although most changes in them had nothing to do with the member it was deciding about. When I saw that it could be better, I decided to push it upstream, because that is the only way to get the change to everybody around the world who uses mise.
 
-fastapi now runs its tests 6 times and it needs 3. So there are three runs left, and I know their commit numbers.
+fastapi now runs its tests 4 times and it needs 3. The fourth run is the commit where I changed the test task itself, so I cannot blame mise for that one.
 
 ## How to do this with another tool
 
@@ -251,7 +253,7 @@ cd test-mise-bezel-pants/bench
 ./run.sh          # all hundred, about two hours
 ```
 
-If you only want to read the configurations, you do not have to measure anything. Every tool has its own branch and the setup script tags every commit in your clone, so `git diff bazel/cp-085 bazel/cp-086` shows what one new package costs in Bazel, and the same with `pants/` or `mise-after/` shows it in the others. What you cannot repeat are the steps in between, because those numbers come from development builds of mise and from my prototype. The beginning and the end are released versions.
+If you only want to read the configurations, you do not have to measure anything. Every tool has its own branch and the setup script tags every commit in your clone, so `git diff bazel/cp-085 bazel/cp-086` shows what one new package costs in Bazel, and the same with `pants/` or `mise-now/` shows it in the others. What you cannot repeat are the steps in between, because those numbers come from development builds of mise and from my prototype. The beginning and the end are released versions.
 
 There is one thing to watch out for. Pants fails on commit 88 every time, because that commit changes a Pants plugin and the running daemon keeps the old one. The script restarts the daemon there and carries on.
 
@@ -261,6 +263,6 @@ And how do you deal with unnecessary builds in your monorepo? If you know Pants 
 
 I hope you enjoyed reading this, and I hope my next analysis is going to be smoother and faster.
 
-And by the way, check what your test tasks list in `sources`. Mine listed the root `pyproject.toml`, so a change of the ruff or ty settings reran the tests of every Python package. Only the tasks that run ruff and ty need that file. For the tests, `uv.lock` is enough, unless you configure pytest there too.
+And by the way, if you want to take one thing from here to your own repository, check what your test tasks list in `sources`. If the root `pyproject.toml` is there only out of habit, take it out. On my 100 commits it saved about 100 seconds.
 
-And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, 307 of the 1078 seconds pass before the first task even starts. When I sorted one list in the source code of mise, the planning of 200 empty tasks went from 9.9 seconds to 0.34. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414), so let’s see.
+And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, about 300 of the 977 seconds pass before the first task even starts. When I sorted one list in the source code of mise, the planning of 200 empty tasks went from 9.9 seconds to 0.34. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414), so let’s see.

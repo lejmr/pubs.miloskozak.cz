@@ -198,7 +198,7 @@ Every pytest suite that Bazel started was started by mise and Pants as well, so 
 
 What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 45 percent more. The roughly ten percent between mise and Pants is not something I would choose a tool by. The 16 extra suites come from three commits: one changed the definition of the test task itself, one added a package to the shared development dependencies, and one upgraded the HOCON library, where Pants reran the same tests.
 
-The 767 seconds are a preview. I built mise 2026.12.15 with one small change, which I describe at the end of this post. It ran exactly the same tasks, only with less waiting before them. With this change mise would need 14 percent more time than Bazel. Until it is released, 977 is the number that counts.
+There is also a preview of what comes next. I built mise 2026.12.15 with one small change, which I describe at the end of this post, and the same 100 commits took 767 seconds. It ran exactly the same tasks, only with less waiting before them. With this change mise would need 14 percent more time than Bazel. Until it is released, 977 is the number that counts.
 
 ## So which one is comfortable?
 

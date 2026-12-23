@@ -262,3 +262,5 @@ And how do you deal with unnecessary builds in your monorepo? If you know Pants 
 I hope you enjoyed reading this, and I hope my next analysis is going to be smoother and faster.
 
 And by the way, check what your test tasks list in `sources`. Mine listed the root `pyproject.toml`, so a change of the ruff or ty settings reran the tests of every Python package. Only the tasks that run ruff and ty need that file. For the tests, `uv.lock` is enough, unless you configure pytest there too.
+
+And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, 307 of the 1078 seconds pass before the first task even starts. When I sorted one list in the source code of mise, the planning of 200 empty tasks went from 9.9 seconds to 0.34. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414), so let’s see.

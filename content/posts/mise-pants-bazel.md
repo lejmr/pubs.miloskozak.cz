@@ -198,6 +198,8 @@ Every pytest suite that Bazel started was started by mise and Pants as well, so 
 
 What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 45 percent more. The roughly ten percent between mise and Pants is not something I would choose a tool by. The 16 extra suites come from three commits: one changed the definition of the test task itself, one added a package to the shared development dependencies, and one upgraded the HOCON library, where Pants reran the same tests.
 
+The 767 seconds are a preview. I built mise 2026.12.15 with one small change, which I describe at the end of this post. It ran exactly the same tasks, only with less waiting before them. With this change mise would need 14 percent more time than Bazel. Until it is released, 977 is the number that counts.
+
 ## So which one is comfortable?
 
 That was the original question, before I got distracted for three weeks. Let’s compare what it takes to live with each of the tools:
@@ -265,4 +267,4 @@ I hope you enjoyed reading this, and I hope my next analysis is going to be smoo
 
 And by the way, if you want to take one thing from here to your own repository, check what your test tasks list in `sources`. If the root `pyproject.toml` is there only out of habit, take it out. On my 100 commits it saved about 100 seconds.
 
-And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, about 300 of the 977 seconds pass before the first task even starts. When I sorted one list in the source code of mise, the planning of 200 empty tasks went from 9.9 seconds to 0.34. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414), so let’s see.
+And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, about 300 of the 977 seconds pass before the first task even starts. When I sorted one list in the source code of mise, it dropped to about 90 seconds, and the whole history took 767. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414). When a fix is released, I will measure it again and update this post.

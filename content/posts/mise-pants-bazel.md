@@ -256,3 +256,9 @@ If you only want to read the configurations, you do not have to measure anything
 There is one thing to watch out for. Pants fails on commit 88 every time, because that commit changes a Pants plugin and the running daemon keeps the old one. The script restarts the daemon there and carries on.
 
 And how do you deal with unnecessary builds in your monorepo? If you know Pants or Bazel better than I do, and that is not a high bar, tell me which line of my configuration is wrong. I will replay the hundred commits and put your number in the table.
+
+## Conclusion
+
+I hope you enjoyed reading this, and I hope my next analysis is going to be smoother and faster.
+
+And by the way, if you move the settings of ruff and ty out of the root `pyproject.toml` into `ruff.toml` and `ty.toml`, you will get even closer to Bazel. Some commits change the configuration of these tools too, and as long as it sits in `pyproject.toml`, mise reruns the tests of every Python package because of it. I replayed the 100 commits once more with the settings moved. mise started 190 pytest suites instead of 204, while Bazel needs 174, and fastapi ran its tests 4 times instead of 6. You change these settings once in a blue moon, so it really mattered on two commits only, but one of them went from two minutes to three seconds on a small Linux machine. In total time Bazel is still ahead.

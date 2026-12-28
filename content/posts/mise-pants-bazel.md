@@ -1,13 +1,13 @@
 ---
 title: "Is mise ready for monorepos? I measured it against Pants and Bazel on the same 100 commits"
 date: 2026-12-22
-description: "mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes less than half the time."
+description: "mise ran one test suite 31 times when 3 were enough. Five upstream fixes later, the same history takes about a third of the time."
 tags: [mise, bazel, pants, monorepo, uv, benchmark]
 images: [/img/mise-pants-bazel/staircase.png]
 draft: false
 ---
 
-> mise ran one test suite 31 times when 3 were enough. Four upstream fixes later, the same history takes less than half the time.
+> mise ran one test suite 31 times when 3 were enough. Five upstream fixes later, the same history takes about a third of the time.
 
 It started with my [zig-hocon](https://github.com/lejmr/zig-hocon) repository, where I keep a conformance suite, a Zig implementation and a Python library for HOCON, which is a configuration format. I had got to the point where I needed to run the implementation and the conformance suite separately. At the same time I did not want to split them into two repos, because that would only add extra complexity to the project.
 
@@ -179,11 +179,11 @@ Then I measured all of them again on one Mac, each twice and always from empty d
 
 | 100 commits, M4 Pro | before | after |
 | --- | --: | --: |
-| mise 2026.12.2 → 2026.12.15 | 2132 s | 977 s |
-| Pants 2.33.2 | 1098 s | 1104 s |
-| Bazel 9.3.3 | 734 s | 672 s |
+| mise 2026.12.2 → 2026.12.20 | 2132 s | 764 s |
+| Pants 2.33.2 | 1098 s | 1044 s |
+| Bazel 9.3.3 | 734 s | 662 s |
 
-Please read the numbers as rough ones, because two runs of the same thing can differ by several percent. That is also why they are not exactly the same as in the chart above, which comes from the investigation itself. The list of tasks that ran is more reliable. mise started with 2599 tasks and now runs 1143, and these are the same 1143 tasks, commit by commit, in both rounds.
+Please read the numbers as rough ones, because two runs of the same thing can differ by several percent. That is also why they are not exactly the same as in the chart above, which comes from the investigation itself. The "after" column is from 28 December, when I measured all three again with the released mise 2026.12.20. Pants went from 1104 to 1044 s without any change, which tells you how much the noise is. The list of tasks that ran is more reliable. mise started with 2599 tasks and now runs 1141, and these are the same 1141 tasks, commit by commit, in both rounds.
 
 This brings us back to the rule from the beginning, that work a tool did not have to do is a bug. Instead of seconds we can count how many times each tool started a test suite over the 100 commits:
 
@@ -196,9 +196,9 @@ This brings us back to the rule from the beginning, that work a tool did not hav
 
 Every pytest suite that Bazel started was started by mise and Pants as well, so none of them saved time by skipping something. The difference is in what they ran on top of that. Before the changes mise ran 237 more pytest suites than Bazel, now it is 16, and Pants runs 13 more. In other words, mise used to do more than twice as much Python testing as Bazel, and now it does 9 percent more.
 
-What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 45 percent more. The roughly ten percent between mise and Pants is not something I would choose a tool by. The 16 extra suites come from three commits: one changed the definition of the test task itself, one added a package to the shared development dependencies, and one upgraded the HOCON library, where Pants reran the same tests.
+What we can say is that mise has caught up with Pants, and Bazel is still ahead of both. When I started, mise needed almost three times as long as Bazel. Now it needs about 15 percent more. In seconds mise is now ahead of Pants, although it starts 11 more test suites, so the difference is in the waiting around the work, not in the work. The 16 extra suites come from three commits: one changed the definition of the test task itself, one added a package to the shared development dependencies, and one upgraded the HOCON library, where Pants reran the same tests.
 
-There is also a preview of what comes next. I built mise 2026.12.15 with one small change, which I describe at the end of this post, and the same 100 commits took 767 seconds. It ran exactly the same tasks, only with less waiting before them. With this change mise would need 14 percent more time than Bazel. Until it is released, 977 is the number that counts.
+The big drop from 977 seconds, which is what mise 2026.12.15 needed, comes from one fix that I describe at the end of this post. It ran exactly the same tasks, only with less waiting before them.
 
 ## So which one is comfortable?
 
@@ -270,3 +270,5 @@ And by the way, if you want to take one thing from here to your own repository, 
 And there is one more thing. When I followed the same method on the time that is left, I found out that mise loads the whole list of tasks again for every task in the run. In my 100 commits, about 300 of the 977 seconds pass before the first task even starts. When I sorted one list in the source code of mise, it dropped to about 90 seconds, and the whole history took 767. I reported it as [#17414](https://github.com/jdx/mise/discussions/17414).
 
 **Update, the same day:** Jeff has a fix ready in [#17438](https://github.com/jdx/mise/pull/17438), so I built it and replayed the 100 commits without it and with it. The time went from 972 to 796 seconds, and exactly the same tasks ran on every commit. It was one run of each, on a Mac I was working on, and one step that got stuck for two minutes before its first task was measured again, so please take it as a confirmation, not as a new number for the table. The more tasks you have, the more you will notice it: in a test monorepo with 400 trivial tasks, planning alone (`mise run -n`) went from 70 seconds to 0.7. When the fix is released, I will measure it properly and update this post.
+
+**Update, 28 December:** The fix shipped in [mise 2026.12.17](https://github.com/jdx/mise/releases/tag/v2026.12.17). I measured 2026.12.20 twice on an idle Mac, next to 2026.12.15, faster of the two runs for every step: 986 against 764 seconds. The tasks were the same on every commit, except two format tasks on one commit that the new version now correctly skips. Before the first task, 89 of the original 300 seconds are left. The table above has the new numbers.
